@@ -1,0 +1,488 @@
+export const api = {
+  // -------- Auth --------
+
+  authMe() {
+    return apiFetch<{ user: User }>('/api/auth/me');
+  },
+
+  authLogout() {
+    // Optional (only if you decide to manage server cookies later)
+    return apiFetch<{ ok: boolean }>('/api/auth/logout', {
+      method: 'POST',
+    });
+  },
+
+  // -------- Campaigns --------
+
+  createCampaign(data: {
+    name: string;
+    gameSystem: 'DND5E' | 'PF2E' | 'OTHER';
+    inventoryMode: 'STASH' | 'PER_CHARACTER';
+  }) {
+    return apiFetch<{ campaign: Campaign }>('/api/campaigns', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  listCampaigns() {
+    return apiFetch<{ campaigns: CampaignSummary[] }>('/api/campaigns');
+  },
+
+  getCampaign(campaignId: string) {
+    return apiFetch<{ campaign: CampaignDetail }>(`/api/campaigns/${campaignId}`);
+  },
+
+  joinCampaign(campaignId: string, data?: { inviteCode?: string }) {
+    return apiFetch<{ ok: boolean; yourRole: CampaignRole }>(
+      `/api/campaigns/${campaignId}/join`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data ?? {}),
+      },
+    );
+  },
+
+  leaveCampaign(campaignId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/campaigns/${campaignId}/leave`, {
+      method: 'POST',
+    });
+  },
+
+  listCampaignMembers(campaignId: string) {
+    return apiFetch<{ members: CampaignMember[] }>(
+      `/api/campaigns/${campaignId}/members`,
+    );
+  },
+
+  updateCampaignMember(
+    campaignId: string,
+    userId: string,
+    data: { role?: CampaignRole; action?: 'KICK' },
+  ) {
+    // DM only
+    return apiFetch<{ ok: boolean; member?: CampaignMember }>(
+      `/api/campaigns/${campaignId}/members/${userId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      },
+    );
+  },
+
+  removeCampaignMember(campaignId: string, userId: string) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(
+      `/api/campaigns/${campaignId}/members/${userId}`,
+      { method: 'DELETE' },
+    );
+  },
+
+  // -------- Characters --------
+
+  upsertMyCharacter(
+    campaignId: string,
+    data: { name: string; class: string; level: number },
+  ) {
+    return apiFetch<{ character: Character }>(
+      `/api/campaigns/${campaignId}/character`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+  },
+
+  getMyCharacter(campaignId: string) {
+    return apiFetch<{ character: Character | null }>(
+      `/api/campaigns/${campaignId}/character/me`,
+    );
+  },
+
+  updateCharacter(characterId: string, data: { name?: string; class?: string; level?: number }) {
+    return apiFetch<{ character: Character }>(`/api/characters/${characterId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // -------- Story --------
+
+  getCampaignStory(campaignId: string) {
+    return apiFetch<{ story: CampaignStory }>(`/api/campaigns/${campaignId}/story`);
+  },
+
+  updateCampaignStory(
+    campaignId: string,
+    data: { publicSummary?: string; currentObjectives?: string[]; dmNotes?: string },
+  ) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/campaigns/${campaignId}/story`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // -------- Sessions & Recaps --------
+
+  listSessions(campaignId: string) {
+    return apiFetch<{ sessions: SessionSummary[] }>(
+      `/api/campaigns/${campaignId}/sessions`,
+    );
+  },
+
+  createSession(
+    campaignId: string,
+    data: { title: string; scheduledFor: string; sessionNumber: number },
+  ) {
+    // DM only
+    return apiFetch<{ session: Session }>(`/api/campaigns/${campaignId}/sessions`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getSession(sessionId: string) {
+    return apiFetch<{ session: Session }>(`/api/sessions/${sessionId}`);
+  },
+
+  putSessionRecap(
+    sessionId: string,
+    data: { publicRecap: string; dmRecap?: string },
+  ) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/sessions/${sessionId}/recap`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getSessionRecap(sessionId: string) {
+    return apiFetch<{ recap: SessionRecap }>(`/api/sessions/${sessionId}/recap`);
+  },
+
+  // -------- Quests --------
+
+  listQuests(campaignId: string, params?: { status?: string }) {
+    const q = params?.status ? `?status=${encodeURIComponent(params.status)}` : '';
+    return apiFetch<{ quests: Quest[] }>(`/api/campaigns/${campaignId}/quests${q}`);
+  },
+
+  createQuest(
+    campaignId: string,
+    data: {
+      title: string;
+      description?: string;
+      status?: string;
+      reward?: string;
+      visibility?: 'PLAYERS' | 'DM_ONLY';
+    },
+  ) {
+    // DM only
+    return apiFetch<{ quest: Quest }>(`/api/campaigns/${campaignId}/quests`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  updateQuest(
+    questId: string,
+    data: {
+      title?: string;
+      description?: string;
+      status?: string;
+      reward?: string;
+      visibility?: 'PLAYERS' | 'DM_ONLY';
+    },
+  ) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/quests/${questId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteQuest(questId: string) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/quests/${questId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // -------- NPCs --------
+
+  listNpcs(campaignId: string, params?: { query?: string }) {
+    const q = params?.query ? `?query=${encodeURIComponent(params.query)}` : '';
+    return apiFetch<{ npcs: Npc[] }>(`/api/campaigns/${campaignId}/npcs${q}`);
+  },
+
+  createNpc(
+    campaignId: string,
+    data: { name: string; publicNotes?: string; dmNotes?: string; tags?: string[] },
+  ) {
+    // DM only
+    return apiFetch<{ npc: Npc }>(`/api/campaigns/${campaignId}/npcs`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getNpc(npcId: string) {
+    return apiFetch<{ npc: Npc }>(`/api/npcs/${npcId}`);
+  },
+
+  updateNpc(
+    npcId: string,
+    data: { name?: string; publicNotes?: string; dmNotes?: string; tags?: string[] },
+  ) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/npcs/${npcId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteNpc(npcId: string) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/npcs/${npcId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // -------- Locations --------
+
+  listLocations(campaignId: string, params?: { query?: string }) {
+    const q = params?.query ? `?query=${encodeURIComponent(params.query)}` : '';
+    return apiFetch<{ locations: Location[] }>(
+      `/api/campaigns/${campaignId}/locations${q}`,
+    );
+  },
+
+  createLocation(
+    campaignId: string,
+    data: { name: string; publicNotes?: string; dmNotes?: string; region?: string },
+  ) {
+    // DM only
+    return apiFetch<{ location: Location }>(`/api/campaigns/${campaignId}/locations`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getLocation(locationId: string) {
+    return apiFetch<{ location: Location }>(`/api/locations/${locationId}`);
+  },
+
+  updateLocation(
+    locationId: string,
+    data: { name?: string; publicNotes?: string; dmNotes?: string; region?: string },
+  ) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/locations/${locationId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteLocation(locationId: string) {
+    // DM only
+    return apiFetch<{ ok: boolean }>(`/api/locations/${locationId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // -------- Item Definitions --------
+
+  searchItemDefinitions(params: {
+    query?: string;
+    gameSystem?: string;
+    homebrewOnly?: boolean;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.query) qs.set('query', params.query);
+    if (params.gameSystem) qs.set('gameSystem', params.gameSystem);
+    if (params.homebrewOnly !== undefined) qs.set('homebrewOnly', String(params.homebrewOnly));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<{ definitions: ItemDefinition[] }>(`/api/item-definitions${suffix}`);
+  },
+
+  createItemDefinition(data: {
+    name: string;
+    gameSystem: string;
+    homebrew: boolean;
+    description?: string;
+  }) {
+    return apiFetch<{ definition: ItemDefinition }>('/api/item-definitions', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getItemDefinition(definitionId: string) {
+    return apiFetch<{ definition: ItemDefinition }>(
+      `/api/item-definitions/${definitionId}`,
+    );
+  },
+
+  updateItemDefinition(definitionId: string, data: Partial<ItemDefinition>) {
+    return apiFetch<{ ok: boolean }>(`/api/item-definitions/${definitionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  },
+
+  // -------- Inventory --------
+
+  getStash(campaignId: string) {
+    return apiFetch<{ items: ItemInstance[] }>(
+      `/api/campaigns/${campaignId}/inventory/stash`,
+    );
+  },
+
+  getMyInventory(campaignId: string) {
+    return apiFetch<{ items: ItemInstance[] }>(
+      `/api/campaigns/${campaignId}/inventory/me`,
+    );
+  },
+
+  addInventoryItem(
+    campaignId: string,
+    data: {
+      definitionId: string;
+      quantity: number;
+      destination?: 'stash' | 'me' | 'characterId';
+      characterId?: string;
+    },
+  ) {
+    return apiFetch<{ ok: boolean; instanceId: string }>(
+      `/api/campaigns/${campaignId}/inventory/add`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+  },
+
+  splitItemInstance(
+    itemInstanceId: string,
+    data: { quantityToSplit: number; destination: 'stash' | 'me' | 'characterId'; characterId?: string },
+  ) {
+    return apiFetch<{ ok: boolean; newInstanceId: string }>(
+      `/api/item-instances/${itemInstanceId}/split`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+  },
+
+  moveItemInstance(
+    itemInstanceId: string,
+    data: { destinationCharacterId: string | null },
+  ) {
+    return apiFetch<{ ok: boolean }>(`/api/item-instances/${itemInstanceId}/move`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteItemInstance(itemInstanceId: string) {
+    return apiFetch<{ ok: boolean }>(`/api/item-instances/${itemInstanceId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // -------- Trades --------
+
+  listTrades(
+    campaignId: string,
+    params?: { box?: 'incoming' | 'outgoing' | 'all'; status?: string },
+  ) {
+    const qs = new URLSearchParams();
+    if (params?.box) qs.set('box', params.box);
+    if (params?.status) qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<{ trades: TradeSummary[] }>(
+      `/api/campaigns/${campaignId}/trades${suffix}`,
+    );
+  },
+
+  createTrade(
+    campaignId: string,
+    data: {
+      toCharacterId: string;
+      offeredItems: { instanceId: string; quantity: number }[];
+      requestedItems: { definitionId: string; quantity: number }[];
+      offeredGold: number;
+      requestedGold: number;
+      message?: string;
+    },
+  ) {
+    return apiFetch<{ trade: Trade }>(`/api/campaigns/${campaignId}/trades`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  getTrade(tradeId: string) {
+    return apiFetch<{ trade: Trade }>(`/api/trades/${tradeId}`);
+  },
+
+  acceptTrade(tradeId: string) {
+    return apiFetch<{ ok: boolean; status: string }>(`/api/trades/${tradeId}/accept`, {
+      method: 'POST',
+    });
+  },
+
+  rejectTrade(tradeId: string) {
+    return apiFetch<{ ok: boolean; status: string }>(`/api/trades/${tradeId}/reject`, {
+      method: 'POST',
+    });
+  },
+
+  cancelTrade(tradeId: string) {
+    return apiFetch<{ ok: boolean; status: string }>(`/api/trades/${tradeId}/cancel`, {
+      method: 'POST',
+    });
+  },
+
+  // -------- Party Bank --------
+
+  getPartyBank(campaignId: string) {
+    return apiFetch<{ partyGold: number }>(`/api/campaigns/${campaignId}/party-bank`);
+  },
+
+  getPartyLedger(campaignId: string, params?: { limit?: number; offset?: number }) {
+    const qs = new URLSearchParams();
+    if (params?.limit !== undefined) qs.set('limit', String(params.limit));
+    if (params?.offset !== undefined) qs.set('offset', String(params.offset));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiFetch<{ entries: PartyLedgerEntry[] }>(
+      `/api/campaigns/${campaignId}/party-bank/ledger${suffix}`,
+    );
+  },
+
+  adjustPartyGold(campaignId: string, data: { amount: number; note: string }) {
+    // DM only
+    return apiFetch<{ ok: boolean; partyGold: number }>(
+      `/api/campaigns/${campaignId}/party-bank/adjust`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+  },
+
+  transferPartyGold(
+    campaignId: string,
+    data: { direction: 'PARTY_TO_CHARACTER' | 'CHARACTER_TO_PARTY'; characterId: string; amount: number; note?: string },
+  ) {
+    return apiFetch<{ ok: boolean; partyGold: number; characterGold: number }>(
+      `/api/campaigns/${campaignId}/party-bank/transfer`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+    );
+  },
+};
